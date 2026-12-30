@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { UserProfile } from '../lib/authService'
 import './DashboardExperience.css'
 
@@ -15,59 +15,48 @@ type DashboardModule = {
   subtitle: string
   description: string
   icon: IconName
-  size: 'feature' | 'quarter' | 'third'
 }
 
 const modules: DashboardModule[] = [
   {
     number: '01', key: 'krs', title: 'KRS', subtitle: 'Kartu Rencana Studi',
-    description: 'Plan your semester, shape your study path, and keep every academic choice in one place.',
-    icon: 'krs', size: 'feature',
+    description: 'Plan your semester, shape your study path, and keep every academic choice in one place.', icon: 'krs',
   },
   {
     number: '02', key: 'students', title: 'Mahasiswa Aktif', subtitle: 'Student Directory',
-    description: 'A clear overview of active student records and academic profiles.',
-    icon: 'students', size: 'quarter',
+    description: 'A clear overview of active student records and academic profiles.', icon: 'students',
   },
   {
     number: '03', key: 'classes', title: 'Jadwal Perkuliahan', subtitle: 'Class Schedules',
-    description: 'Stay in sync with weekly classes, rooms, and teaching sessions.',
-    icon: 'classes', size: 'quarter',
+    description: 'Stay in sync with weekly classes, rooms, and teaching sessions.', icon: 'classes',
   },
   {
     number: '04', key: 'exams', title: 'Jadwal Ujian', subtitle: 'Exam Schedules',
-    description: 'Everything about exam dates, sessions, and room assignments.',
-    icon: 'exams', size: 'third',
+    description: 'Everything about exam dates, sessions, and room assignments.', icon: 'exams',
   },
   {
     number: '05', key: 'kpat', title: 'KPAT', subtitle: 'Kuliah Pendek Alih Tahun',
-    description: 'A dedicated space for short academic programs and inter-year courses.',
-    icon: 'kpat', size: 'third',
+    description: 'A dedicated space for short academic programs and inter-year courses.', icon: 'kpat',
   },
   {
     number: '06', key: 'news', title: 'Pengumuman', subtitle: 'Campus Announcements',
-    description: 'Important updates and official information from your campus.',
-    icon: 'news', size: 'third',
+    description: 'Important updates and official information from your campus.', icon: 'news',
   },
   {
     number: '07', key: 'calendar', title: 'Kalender Akademik', subtitle: 'Academic Calendar',
-    description: 'Keep track of semesters, important dates, and academic milestones.',
-    icon: 'calendar', size: 'quarter',
+    description: 'Keep track of semesters, important dates, and academic milestones.', icon: 'calendar',
   },
   {
     number: '08', key: 'archive', title: 'Arsip', subtitle: 'Academic Archive',
-    description: 'A more organized home for academic documents and records.',
-    icon: 'archive', size: 'quarter',
+    description: 'A more organized home for academic documents and records.', icon: 'archive',
   },
   {
     number: '09', key: 'grades', title: 'Nilai', subtitle: 'Academic Results',
-    description: 'Follow academic results and learning progress throughout the journey.',
-    icon: 'grades', size: 'quarter',
+    description: 'Follow academic results and learning progress throughout the journey.', icon: 'grades',
   },
   {
     number: '10', key: 'reports', title: 'Perekapan', subtitle: 'Academic Reports',
-    description: 'Bring academic information together in clear, useful summaries.',
-    icon: 'reports', size: 'quarter',
+    description: 'Bring academic information together in clear, useful summaries.', icon: 'reports',
   },
 ]
 
@@ -125,31 +114,29 @@ function getRoleLabel(role: UserProfile['role']) {
   return labels[role]
 }
 
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('') || 'S'
-}
-
 export default function DashboardExperience({ profile }: DashboardExperienceProps) {
   const [phase, setPhase] = useState<'welcome' | 'welcome-exit' | 'dashboard'>('welcome')
   const [notice, setNotice] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
   const noticeTimer = useRef<number | null>(null)
+  const railRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef({ pointerId: -1, startX: 0, startScrollLeft: 0, moved: false })
   const displayName = profile.fullName?.trim() || profile.email
-  const firstName = displayName.split(/\s+/)[0]
+  const identityLabel = `${displayName} · ${getRoleLabel(profile.role)} · ACTIVE`
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const leaveWelcome = window.setTimeout(() => setPhase('welcome-exit'), reducedMotion ? 1700 : 3900)
     const showDashboard = window.setTimeout(() => setPhase('dashboard'), reducedMotion ? 1800 : 4750)
 
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
     return () => {
       window.clearTimeout(leaveWelcome)
       window.clearTimeout(showDashboard)
       if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
+      document.body.style.overflow = previousOverflow
     }
   }, [])
 
@@ -157,6 +144,79 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
     setNotice(`${title} will be available in the next development stage.`)
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
     noticeTimer.current = window.setTimeout(() => setNotice(''), 3000)
+  }
+
+  const updateActiveIndex = () => {
+    const rail = railRef.current
+    if (!rail) return
+    const cards = Array.from(rail.children) as HTMLElement[]
+    if (!cards.length) return
+    let nearestIndex = 0
+    let nearestDistance = Number.POSITIVE_INFINITY
+    cards.forEach((card, index) => {
+      const distance = Math.abs(card.offsetLeft - rail.scrollLeft)
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearestIndex = index
+      }
+    })
+    setActiveIndex((current) => current === nearestIndex ? current : nearestIndex)
+  }
+
+  const scrollToModule = (index: number) => {
+    const rail = railRef.current
+    const card = rail?.children[index] as HTMLElement | undefined
+    if (!rail || !card) return
+    rail.scrollTo({ left: card.offsetLeft, behavior: 'smooth' })
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return
+    const rail = railRef.current
+    if (!rail) return
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScrollLeft: rail.scrollLeft,
+      moved: false,
+    }
+    rail.setPointerCapture(event.pointerId)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    const rail = railRef.current
+    if (!rail || drag.pointerId !== event.pointerId || !event.buttons) return
+    const delta = event.clientX - drag.startX
+    if (Math.abs(delta) > 5) drag.moved = true
+    if (drag.moved) rail.scrollLeft = drag.startScrollLeft - delta
+  }
+
+  const finishPointerDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const rail = railRef.current
+    const drag = dragRef.current
+    if (drag.pointerId !== event.pointerId) return
+    dragRef.current.pointerId = -1
+    if (rail?.hasPointerCapture(event.pointerId)) rail.releasePointerCapture(event.pointerId)
+    if (drag.moved) window.setTimeout(updateActiveIndex, 40)
+  }
+
+  const handleCardClick = (title: string) => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false
+      return
+    }
+    handleModuleClick(title)
+  }
+
+  const handleRailKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      scrollToModule(Math.min(modules.length - 1, activeIndex + 1))
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      scrollToModule(Math.max(0, activeIndex - 1))
+    }
   }
 
   return (
@@ -167,7 +227,7 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
             <p className="dashboard-welcome__eyebrow">YOUR ACADEMIC EXPERIENCE</p>
             <h1 className="dashboard-welcome__title">
               <span>Hey,</span>
-              <span>{firstName}.</span>
+              <span>{displayName.split(/\s+/)[0]}.</span>
             </h1>
             <p className="dashboard-welcome__line">Welcome to <em>SINWA STUDIO.</em></p>
             <p className="dashboard-welcome__caption">Your campus. Your journey. All connected.</p>
@@ -181,65 +241,100 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
         <header className="dashboard-topbar">
           <div className="dashboard-wordmark">
             <span className="dashboard-wordmark__name">SINWA STUDIO</span>
-            <span className="dashboard-wordmark__divider" />
-            <span className="dashboard-wordmark__context">ACADEMIC WORKSPACE</span>
-          </div>
-          <div className="dashboard-user">
-            <span className="dashboard-user__avatar">{getInitials(displayName)}</span>
-            <span className="dashboard-user__identity">
-              <strong>{displayName}</strong>
-              <small>{getRoleLabel(profile.role)}</small>
+            <span className="dashboard-wordmark__context">
+              <span className="dashboard-wordmark__status" aria-hidden="true" />
+              {identityLabel}
             </span>
-            <span className="dashboard-user__status" title="Active account" aria-label="Active account" />
           </div>
         </header>
 
         <div className="dashboard-intro">
-          <div className="dashboard-intro__copy">
-            <p className="dashboard-intro__eyebrow"><span /> YOUR CAMPUS, CONNECTED</p>
-            <h2>Your academic space.<br /><em>Everything starts here.</em></h2>
-            <p className="dashboard-intro__description">One thoughtful space for every part of your academic journey.</p>
-          </div>
-          <div className="dashboard-intro__badge">
-            <span className="dashboard-intro__badge-dot" />
-            <span>YOUR WORKSPACE</span>
-          </div>
+          <p className="dashboard-intro__eyebrow"><span /> ACADEMIC SERVICES</p>
+          <h2>Your academic space.<br /><em>Everything starts here.</em></h2>
+          <p className="dashboard-intro__description">Swipe through your academic workspace.</p>
         </div>
 
-        <div className="dashboard-grid" aria-label="Academic modules">
-          {modules.map((item, index) => (
-            <button
-              className={`dashboard-card dashboard-card--${item.key} dashboard-card--${item.size}`}
-              key={item.key}
-              type="button"
-              onClick={() => handleModuleClick(item.title)}
-              style={{ animationDelay: `${index * 75}ms` }}
-              aria-label={`${item.title}. ${item.description}`}
-            >
-              <span className="dashboard-card__shine" aria-hidden="true" />
-              <span className="dashboard-card__top">
-                <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
+        <section className="dashboard-carousel-panel" aria-label="Academic service carousel">
+          <div className="dashboard-carousel-panel__header">
+            <div className="dashboard-carousel-panel__heading">
+              <span className="dashboard-carousel-panel__eyebrow">EXPLORE YOUR WORKSPACE</span>
+              <strong>{String(activeIndex + 1).padStart(2, '0')} <span>/</span> {String(modules.length).padStart(2, '0')}</strong>
+            </div>
+            <div className="dashboard-carousel-panel__controls">
+              <button
+                className="dashboard-carousel-arrow"
+                type="button"
+                onClick={() => scrollToModule(Math.max(0, activeIndex - 1))}
+                disabled={activeIndex === 0}
+                aria-label="Previous menu"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <button
+                className="dashboard-carousel-arrow"
+                type="button"
+                onClick={() => scrollToModule(Math.min(modules.length - 1, activeIndex + 1))}
+                disabled={activeIndex === modules.length - 1}
+                aria-label="Next menu"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="dashboard-carousel-viewport"
+            ref={railRef}
+            role="region"
+            aria-label="Academic menus. Use left and right arrow keys or swipe horizontally."
+            tabIndex={0}
+            onScroll={updateActiveIndex}
+            onKeyDown={handleRailKeyDown}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={finishPointerDrag}
+            onPointerCancel={finishPointerDrag}
+          >
+            {modules.map((item, index) => (
+              <button
+                className={`dashboard-card dashboard-card--${item.key}${activeIndex === index ? ' is-active' : ''}`}
+                key={item.key}
+                type="button"
+                onClick={() => handleCardClick(item.title)}
+                aria-label={`${item.title}. ${item.description}`}
+                aria-current={activeIndex === index ? 'true' : undefined}
+                style={{ animationDelay: `${index * 65}ms` }}
+              >
                 <span className="dashboard-card__number">{item.number}</span>
-              </span>
-              <span className="dashboard-card__copy">
-                <span className="dashboard-card__subtitle">{item.subtitle}</span>
-                <strong className="dashboard-card__title">{item.title}</strong>
-                <span className="dashboard-card__description">{item.description}</span>
-              </span>
-              {item.key === 'krs' && (
-                <span className="dashboard-card__preview" aria-hidden="true">
-                  <span className="dashboard-card__preview-label">SEMESTER PLANNER</span>
-                  <span className="dashboard-card__preview-lines"><i /><i /><i /><i /></span>
-                  <span className="dashboard-card__preview-caption">YOUR STUDY PATH, IN FOCUS</span>
+                <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
+                <span className="dashboard-card__copy">
+                  <strong className="dashboard-card__title">{item.title}</strong>
+                  <span className="dashboard-card__subtitle">{item.subtitle}</span>
                 </span>
-              )}
-              <span className="dashboard-card__bottom">
-                <span>EXPLORE MODULE</span>
-                <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
-              </span>
-            </button>
-          ))}
-        </div>
+                <span className="dashboard-card__bottom">
+                  <span>EXPLORE MODULE</span>
+                  <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="dashboard-carousel-panel__footer">
+            <div className="dashboard-carousel-dots" aria-label={`Menu ${activeIndex + 1} of ${modules.length}`}>
+              {modules.map((item, index) => (
+                <button
+                  key={item.key}
+                  className={`dashboard-carousel-dot${activeIndex === index ? ' is-active' : ''}`}
+                  type="button"
+                  onClick={() => scrollToModule(index)}
+                  aria-label={`Go to ${item.title}`}
+                  aria-current={activeIndex === index ? 'true' : undefined}
+                />
+              ))}
+            </div>
+            <span className="dashboard-carousel-hint">SWIPE OR DRAG TO EXPLORE</span>
+          </div>
+        </section>
 
         <footer className="dashboard-footer">
           <span>ONE SPACE. EVERY ACADEMIC MOMENT.</span>
