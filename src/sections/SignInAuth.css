@@ -144,3 +144,20 @@
     animation: none;
   }
 }
+
+/* Successful authentication: let the whole sign-in experience leave upward before dashboard reveal. */
+.sign-in-experience.sign-in-experience--success-exit {
+  pointer-events: none;
+  animation: sign-in-success-slide-up .82s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes sign-in-success-slide-up {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: translate3d(0, -54px, 0) scale(.985); filter: blur(12px); visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-experience.sign-in-experience--success-exit {
+    animation-duration: .08s;
+  }
+}

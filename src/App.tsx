@@ -1,14 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { UserProfile } from './lib/authService'
 import BackgroundVideo from './components/BackgroundVideo'
 import SiteHeader from './sections/SiteHeader'
 import HeroSection from './sections/HeroSection'
 import BentoSection from './sections/BentoSection'
 import SignInExperience from './sections/SignInExperience'
+import DashboardExperience from './sections/DashboardExperience'
 
 export default function App() {
   const [signInOpen, setSignInOpen] = useState(false)
+  const [dashboardProfile, setDashboardProfile] = useState<UserProfile | null>(null)
+  const dashboardActive = dashboardProfile !== null
+
+  const handleAuthenticated = useCallback((profile: UserProfile) => {
+    window.scrollTo(0, 0)
+    setDashboardProfile(profile)
+    setSignInOpen(false)
+  }, [])
 
   useEffect(() => {
+    if (dashboardActive) return
+
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const root = document.documentElement
     let frame = 0
@@ -18,7 +30,6 @@ export default function App() {
       frame = requestAnimationFrame(() => {
         const viewport = window.innerHeight || 1
         const rawProgress = Math.min(1, Math.max(0, window.scrollY / (viewport * 0.86)))
-        // A smooth exit makes the opening copy disappear completely before the bento content takes focus.
         const progress = reduceMotion
           ? rawProgress
           : rawProgress * rawProgress * (3 - 2 * rawProgress)
@@ -70,7 +81,7 @@ export default function App() {
       root.style.removeProperty('--hero-overlay-opacity')
       delete root.dataset.heroDismissed
     }
-  }, [])
+  }, [dashboardActive])
 
   useEffect(() => {
     if (!signInOpen) return
@@ -82,10 +93,13 @@ export default function App() {
   }, [signInOpen])
 
   return (
-    <div className={`site-app${signInOpen ? ' site-app--signing-in' : ''}`}>
-      <BackgroundVideo />
+    <div className={`site-app${signInOpen ? ' site-app--signing-in' : ''}${dashboardActive ? ' site-app--dashboard-active' : ''}`}>
+      <BackgroundVideo
+        source={dashboardActive ? '/videos/sinwa-dashboard.mp4' : '/videos/sinwa-background.mp4'}
+        fallbackSource="/videos/sinwa-background.mp4"
+      />
       <SiteHeader onSignIn={() => setSignInOpen(true)} />
-      <main className="site-main" aria-hidden={signInOpen}>
+      <main className="site-main" aria-hidden={signInOpen || dashboardActive}>
         <div className="hero-scroll-stage">
           <HeroSection />
         </div>
@@ -93,7 +107,13 @@ export default function App() {
           <BentoSection />
         </div>
       </main>
-      {signInOpen && <SignInExperience onBack={() => setSignInOpen(false)} />}
+      {signInOpen && (
+        <SignInExperience
+          onBack={() => setSignInOpen(false)}
+          onAuthenticated={handleAuthenticated}
+        />
+      )}
+      {dashboardProfile && <DashboardExperience profile={dashboardProfile} />}
     </div>
   )
 }

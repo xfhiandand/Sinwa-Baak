@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react'
 
-export default function BackgroundVideo() {
+type BackgroundVideoProps = {
+  source?: string
+  fallbackSource?: string
+}
+
+const DEFAULT_SOURCE = '/videos/sinwa-background.mp4'
+
+export default function BackgroundVideo({
+  source = DEFAULT_SOURCE,
+  fallbackSource = DEFAULT_SOURCE,
+}: BackgroundVideoProps) {
   const [videoReady, setVideoReady] = useState(false)
   const [motionAllowed, setMotionAllowed] = useState(false)
+  const [activeSource, setActiveSource] = useState(source)
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: no-preference)')
@@ -12,10 +23,25 @@ export default function BackgroundVideo() {
     return () => preference.removeEventListener?.('change', updatePreference)
   }, [])
 
+  useEffect(() => {
+    setVideoReady(false)
+    setActiveSource(source)
+  }, [source])
+
+  const handleVideoError = () => {
+    if (activeSource !== fallbackSource) {
+      setVideoReady(false)
+      setActiveSource(fallbackSource)
+      return
+    }
+    setVideoReady(false)
+  }
+
   return (
     <div className={`site-background ${videoReady ? 'site-background--ready' : ''}`} aria-hidden="true">
       {motionAllowed && (
         <video
+          key={activeSource}
           className="site-background__video"
           autoPlay
           muted
@@ -24,9 +50,9 @@ export default function BackgroundVideo() {
           preload="metadata"
           tabIndex={-1}
           onCanPlay={() => setVideoReady(true)}
-          onError={() => setVideoReady(false)}
+          onError={handleVideoError}
         >
-          <source src="/videos/sinwa-background.mp4" type="video/mp4" />
+          <source src={activeSource} type="video/mp4" />
         </video>
       )}
       <div className="site-background__wash" />

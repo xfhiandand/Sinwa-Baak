@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './SignInAuth.css'
-import { registerUser, signInWithProfile, type RequestedRole } from '../lib/authService'
+import { registerUser, signInWithProfile, type RequestedRole, type UserProfile } from '../lib/authService'
 
 type SignInExperienceProps = {
   onBack: () => void
+  onAuthenticated: (profile: UserProfile) => void
 }
 
 type AuthMode = 'sign-in' | 'sign-up'
@@ -15,7 +16,7 @@ const roleOptions: { value: RequestedRole; label: string }[] = [
   { value: 'akademik', label: 'Akademik' },
 ]
 
-export default function SignInExperience({ onBack }: SignInExperienceProps) {
+export default function SignInExperience({ onBack, onAuthenticated }: SignInExperienceProps) {
   const [mode, setMode] = useState<AuthMode>('sign-in')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -27,6 +28,8 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
   const [feedback, setFeedback] = useState('')
   const [feedbackTone, setFeedbackTone] = useState<FeedbackTone>('default')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [successProfile, setSuccessProfile] = useState<UserProfile | null>(null)
+  const [isSuccessExiting, setIsSuccessExiting] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
     }, 420)
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSubmitting) onBack()
+      if (event.key === 'Escape' && !isSubmitting && !isSuccessExiting) onBack()
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -43,7 +46,19 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
       window.clearTimeout(focusTimer)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [onBack, isSubmitting, mode])
+  }, [onBack, isSubmitting, isSuccessExiting, mode])
+
+  useEffect(() => {
+    if (!successProfile || !isSuccessExiting) return
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(
+      () => onAuthenticated(successProfile),
+      prefersReducedMotion ? 80 : 820,
+    )
+
+    return () => window.clearTimeout(timer)
+  }, [successProfile, isSuccessExiting, onAuthenticated])
 
   const clearFeedback = () => {
     setFeedback('')
@@ -79,7 +94,9 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
 
         const displayName = result.profile.fullName?.trim() || result.profile.email
         setFeedbackTone('success')
-        setFeedback(`Welcome to SINWA STUDIO, ${displayName}. Your identity has been verified successfully. Your dashboard will be available in the next stage.`)
+        setFeedback(`Identity verified. Preparing your academic space, ${displayName}.` )
+        setSuccessProfile(result.profile)
+        setIsSuccessExiting(true)
       } else {
         if (password.length < 8) {
           setFeedbackTone('error')
@@ -110,12 +127,13 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
 
   return (
     <section
-      className={`sign-in-experience${isSignUp ? ' sign-in-experience--signup' : ''}`}
+      className={`sign-in-experience${isSignUp ? ' sign-in-experience--signup' : ''}${isSuccessExiting ? ' sign-in-experience--success-exit' : ''}`}
       id="sinwa-sign-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sinwa-sign-in-title"
       aria-describedby="sinwa-sign-in-description"
+      aria-hidden={isSuccessExiting}
     >
       <div className="sign-in-experience__ambient" aria-hidden="true">
         <span className="sign-in-orb sign-in-orb--one" />
@@ -125,7 +143,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
         <span className="sign-in-spark sign-in-spark--two" />
       </div>
 
-      <button className="sign-in-back" type="button" onClick={onBack} aria-label="Back to home" title="Back to home" disabled={isSubmitting}>
+      <button className="sign-in-back" type="button" onClick={onBack} aria-label="Back to home" title="Back to home" disabled={isSubmitting || isSuccessExiting}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
@@ -192,6 +210,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
                   value={email}
                   onChange={(event) => { setEmail(event.target.value); clearFeedback() }}
                   required
+                  disabled={isSuccessExiting}
                 />
               </span>
             </div>
@@ -212,6 +231,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
                     value={requestedRole}
                     onChange={(event) => { setRequestedRole(event.target.value as RequestedRole); clearFeedback() }}
                     required
+                    disabled={isSuccessExiting}
                   >
                     {roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>
@@ -236,6 +256,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
                   onChange={(event) => { setPassword(event.target.value); clearFeedback() }}
                   minLength={8}
                   required
+                  disabled={isSuccessExiting}
                 />
                 <button
                   className="sign-in-code-toggle"
@@ -283,7 +304,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
           </div>
 
           <div className={`sign-in-actions${isSignUp ? ' sign-in-actions--signup' : ''}`}>
-            <button className="sign-in-continue" type="submit" disabled={isSubmitting}>
+            <button className="sign-in-continue" type="submit" disabled={isSubmitting || isSuccessExiting}>
               <span>{isSubmitting ? (isSignUp ? 'Creating account…' : 'Signing in…') : (isSignUp ? 'Create Account' : 'Continue')}</span>
               <span className="sign-in-continue__arrow" aria-hidden="true">{isSubmitting ? '•••' : '↗'}</span>
             </button>
@@ -292,7 +313,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
                 className="sign-in-sign-up"
                 type="button"
                 onClick={() => switchMode('sign-up')}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isSuccessExiting}
               >
                 Sign Up <span aria-hidden="true">＋</span>
               </button>
@@ -312,7 +333,7 @@ export default function SignInExperience({ onBack }: SignInExperienceProps) {
           {isSignUp && (
             <div className="sign-in-mode-switch">
               <span>Already have an account?</span>
-              <button type="button" onClick={() => switchMode('sign-in')} disabled={isSubmitting}>Sign In</button>
+              <button type="button" onClick={() => switchMode('sign-in')} disabled={isSubmitting || isSuccessExiting}>Sign In</button>
             </div>
           )}
         </form>
