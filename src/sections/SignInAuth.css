@@ -1,0 +1,146 @@
+/* Authentication form additions. Kept separate from the approved global theme. */
+.sign-in-form--signup .sign-in-fields--signup {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 13px;
+}
+
+.sign-in-form--signup .sign-in-field--wide {
+  grid-column: 1 / -1;
+}
+
+.sign-in-form--signup .sign-in-field:nth-child(1) { animation-delay: .58s; }
+.sign-in-form--signup .sign-in-field:nth-child(2) { animation-delay: .66s; }
+.sign-in-form--signup .sign-in-field:nth-child(3) { animation-delay: .74s; }
+.sign-in-form--signup .sign-in-field:nth-child(4) { animation-delay: .82s; }
+.sign-in-form--signup .sign-in-field:nth-child(5) { animation-delay: .90s; }
+
+.sign-in-field__control--select {
+  position: relative;
+}
+
+.sign-in-role-select {
+  width: 100%;
+  min-width: 0;
+  padding: 17px 24px 17px 0;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  background: transparent;
+  font: 500 11px/1.3 'Inter', sans-serif;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.sign-in-role-select option {
+  color: #26222e;
+  background: #f4f1fa;
+}
+
+.sign-in-field__control--select::after {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid rgba(255,255,255,.72);
+  border-bottom: 1px solid rgba(255,255,255,.72);
+  content: '';
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.sign-in-actions--signup {
+  width: min(310px, 100%);
+  grid-template-columns: 1fr;
+}
+
+.sign-in-actions .sign-in-continue:disabled,
+.sign-in-actions .sign-in-sign-up:disabled,
+.sign-in-mode-switch button:disabled,
+.sign-in-back:disabled {
+  cursor: wait;
+  opacity: .68;
+  filter: saturate(.7);
+}
+
+.sign-in-feedback--success {
+  color: #c5f3d8;
+}
+
+.sign-in-feedback--error {
+  color: #ffd0d0;
+}
+
+.sign-in-feedback--pending {
+  color: #e8d9ff;
+}
+
+.sign-in-registration-note {
+  max-width: 430px;
+  margin: 12px auto 0;
+  color: rgba(255,255,255,.63);
+  font-size: 8px;
+  line-height: 1.65;
+  text-align: center;
+  animation: sign-in-rise-in .65s .96s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.sign-in-mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: rgba(255,255,255,.68);
+  font-size: 9px;
+  animation: sign-in-rise-in .65s 1.04s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.sign-in-mode-switch button {
+  padding: 4px 2px;
+  border: 0;
+  color: #ddceff;
+  background: transparent;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: color .2s ease, transform .25s ease;
+}
+
+.sign-in-mode-switch button:hover {
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.sign-in-experience--signup .sign-in-panel {
+  width: min(790px, 100%);
+}
+
+@media (max-width: 760px) {
+  .sign-in-experience--signup {
+    align-items: start;
+    padding-top: 72px;
+    padding-bottom: 28px;
+  }
+
+  .sign-in-form--signup .sign-in-fields--signup {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .sign-in-form--signup .sign-in-field--wide {
+    grid-column: auto;
+  }
+
+  .sign-in-registration-note {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-registration-note,
+  .sign-in-mode-switch {
+    animation: none;
+  }
+}
