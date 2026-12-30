@@ -1,19 +1,99 @@
+import { useEffect, useState } from 'react'
+import BackgroundVideo from './components/BackgroundVideo'
 import SiteHeader from './sections/SiteHeader'
 import HeroSection from './sections/HeroSection'
-import IntroSection from './sections/IntroSection'
-import ModulesSection from './sections/ModulesSection'
-import ClosingSection from './sections/ClosingSection'
+import BentoSection from './sections/BentoSection'
+import SignInExperience from './sections/SignInExperience'
 
 export default function App() {
+  const [signInOpen, setSignInOpen] = useState(false)
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const root = document.documentElement
+    let frame = 0
+
+    const updateParallax = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const viewport = window.innerHeight || 1
+        const rawProgress = Math.min(1, Math.max(0, window.scrollY / (viewport * 0.86)))
+        // A smooth exit makes the opening copy disappear completely before the bento content takes focus.
+        const progress = reduceMotion
+          ? rawProgress
+          : rawProgress * rawProgress * (3 - 2 * rawProgress)
+        const remaining = Math.pow(1 - progress, 1.18)
+
+        root.style.setProperty('--hero-scroll-progress', progress.toFixed(3))
+        root.style.setProperty('--hero-scroll-blur', `${(reduceMotion ? 0 : progress * 7).toFixed(2)}px`)
+        root.style.setProperty('--hero-scroll-opacity', remaining.toFixed(3))
+        root.style.setProperty('--hero-scroll-y', `${(reduceMotion ? 0 : -30 * progress).toFixed(2)}px`)
+        root.style.setProperty('--hero-overlay-opacity', (reduceMotion ? 0 : progress * 0.12).toFixed(3))
+
+        if (progress >= 0.985) root.dataset.heroDismissed = 'true'
+        else delete root.dataset.heroDismissed
+      })
+    }
+
+    updateParallax()
+    window.addEventListener('scroll', updateParallax, { passive: true })
+    window.addEventListener('resize', updateParallax)
+
+    let observer: IntersectionObserver | null = null
+    if (!reduceMotion) {
+      root.classList.add('motion-ready')
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible')
+              observer?.unobserve(entry.target)
+            }
+          })
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -28px 0px' },
+      )
+
+      document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((element) => observer?.observe(element))
+    }
+
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', updateParallax)
+      window.removeEventListener('resize', updateParallax)
+      observer?.disconnect()
+      root.classList.remove('motion-ready')
+      root.style.removeProperty('--hero-scroll-progress')
+      root.style.removeProperty('--hero-scroll-blur')
+      root.style.removeProperty('--hero-scroll-opacity')
+      root.style.removeProperty('--hero-scroll-y')
+      root.style.removeProperty('--hero-overlay-opacity')
+      delete root.dataset.heroDismissed
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!signInOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [signInOpen])
+
   return (
-    <>
-      <SiteHeader />
-      <main>
-        <HeroSection />
-        <IntroSection />
-        <ModulesSection />
-        <ClosingSection />
+    <div className={`site-app${signInOpen ? ' site-app--signing-in' : ''}`}>
+      <BackgroundVideo />
+      <SiteHeader onSignIn={() => setSignInOpen(true)} />
+      <main className="site-main" aria-hidden={signInOpen}>
+        <div className="hero-scroll-stage">
+          <HeroSection />
+        </div>
+        <div className="page-sections">
+          <BentoSection />
+        </div>
       </main>
-    </>
+      {signInOpen && <SignInExperience onBack={() => setSignInOpen(false)} />}
+    </div>
   )
 }

@@ -1,39 +1,57 @@
-import { useState } from 'react'
-import BrandMark from '../components/BrandMark'
-import { navigation } from '../data/landing'
+import { useEffect, useState } from 'react'
 
-export default function SiteHeader() {
-  const [menuOpen, setMenuOpen] = useState(false)
+type SiteHeaderProps = {
+  onSignIn: () => void
+}
 
-  const closeMenu = () => setMenuOpen(false)
+const navigation = [
+  { label: 'Announcements', href: '#pengumuman' },
+  { label: 'About', href: '#tentang' },
+  { label: 'Contact', href: '#kontak' },
+]
+
+export default function SiteHeader({ onSignIn }: SiteHeaderProps) {
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const updateHeader = () => {
+      const threshold = Math.max(90, window.innerHeight * 0.19)
+      setScrolled(window.scrollY > threshold)
+    }
+
+    updateHeader()
+    window.addEventListener('scroll', updateHeader, { passive: true })
+    window.addEventListener('resize', updateHeader)
+    return () => {
+      window.removeEventListener('scroll', updateHeader)
+      window.removeEventListener('resize', updateHeader)
+    }
+  }, [])
 
   return (
-    <header className="site-header">
-      <div className="container site-header__inner">
-        <BrandMark />
+    <header className={`site-header ${scrolled ? 'site-header--scrolled' : ''}`}>
+      <div className="site-header__group">
+        <div className="site-header__shell">
+          <nav className="site-nav" aria-label="Main navigation">
+            {navigation.map((item) => (
+              <a key={item.href} href={item.href}>
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </div>
 
-        <button
-          className={`mobile-menu-toggle ${menuOpen ? 'is-open' : ''}`}
-          type="button"
-          aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-          aria-expanded={menuOpen}
-          aria-controls="primary-navigation"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span />
-          <span />
-        </button>
-
-        <nav id="primary-navigation" className={`site-nav ${menuOpen ? 'site-nav--open' : ''}`} aria-label="Navigasi utama">
-          {navigation.map((item) => (
-            <a key={item.href} href={item.href} onClick={closeMenu}>
-              {item.label}
-            </a>
-          ))}
-          <a className="button button--small button--dark site-nav__cta" href="#ruang-lingkup" onClick={closeMenu}>
-            Jelajahi sistem <span aria-hidden="true">↗</span>
-          </a>
-        </nav>
+        <div className="site-header__actions">
+          <button
+            className="button button--ink button--nav site-header__sign-in"
+            type="button"
+            onClick={onSignIn}
+            aria-haspopup="dialog"
+            aria-controls="sinwa-sign-in"
+          >
+            Sign In <span aria-hidden="true">↗</span>
+          </button>
+        </div>
       </div>
     </header>
   )

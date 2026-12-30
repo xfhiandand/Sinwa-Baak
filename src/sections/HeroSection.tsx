@@ -1,69 +1,92 @@
+const academicLinks = [
+  {
+    label: 'Students',
+    href: '#tentang',
+    icon: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle cx="10" cy="7" r="4" />
+        <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </>
+    ),
+  },
+  {
+    label: 'Learning',
+    href: '#tentang',
+    icon: (
+      <>
+        <path d="m3 7 9-4 9 4-9 4-9-4Z" />
+        <path d="M7 9v6c3.5 2.5 6.5 2.5 10 0V9M21 7v6" />
+      </>
+    ),
+  },
+  {
+    label: 'Library',
+    href: '#tentang',
+    icon: (
+      <>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+        <path d="M8 7h8M8 11h7" />
+      </>
+    ),
+  },
+  {
+    label: 'Schedules',
+    href: '#pengumuman',
+    icon: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h7" />
+      </>
+    ),
+  },
+  {
+    label: 'Graduation',
+    href: '#tentang',
+    icon: (
+      <>
+        <path d="m2 9 10-5 10 5-10 5L2 9Z" />
+        <path d="M6 11v5c3.5 2.5 8.5 2.5 12 0v-5M22 9v6" />
+        <path d="M22 15v3" />
+      </>
+    ),
+  },
+]
+
 export default function HeroSection() {
   return (
-    <section className="hero-section" id="beranda">
-      <div className="container hero-grid">
-        <div className="hero-copy">
-          <div className="hero-kicker"><span className="status-dot" /> SISTEM INFORMASI AKADEMIK</div>
-          <h1>Satu ruang untuk <span>perjalanan</span> akademik.</h1>
+    <section className="hero-section" id="beranda" aria-label="SINWA STUDIO">
+      <div className="container hero-container">
+        <div className="hero-copy" data-reveal>
+          <p className="hero-kicker"><span /> THE ACADEMIC EXPERIENCE, REIMAGINED</p>
+          <h1 className="hero-title">
+            SINWA <span>STUDIO</span>
+          </h1>
+          <p className="hero-tagline">Your academic world, beautifully connected.</p>
           <p className="hero-description">
-            SINWA STUDIO dirancang sebagai ekosistem digital yang menyatukan informasi dan layanan akademik agar lebih terstruktur, mudah diakses, dan terus berkembang.
+            One intelligent space for campus life, learning, and every milestone in between.
           </p>
-          <div className="hero-actions">
-            <a className="button button--dark" href="#ruang-lingkup">Jelajahi ruang lingkup <span aria-hidden="true">↗</span></a>
-            <a className="text-link" href="#tentang">Kenali SINWA STUDIO <span aria-hidden="true">→</span></a>
-          </div>
-          <div className="hero-note">
-            <span className="hero-note__icon" aria-hidden="true">✳</span>
-            <span>Dibangun bertahap. Disiapkan untuk jangka panjang.</span>
-          </div>
         </div>
 
-        <div className="hero-visual" aria-label="Ilustrasi tampilan sistem akademik">
-          <div className="visual-orbit visual-orbit--one" />
-          <div className="visual-orbit visual-orbit--two" />
-          <div className="dashboard-preview">
-            <div className="preview-topbar">
-              <div className="preview-brand"><span className="preview-brand__mark">S</span><span>SINWA <b>STUDIO</b></span></div>
-              <span className="preview-menu-dots">•••</span>
-            </div>
-            <div className="preview-content">
-              <div className="preview-greeting">
-                <div>
-                  <span className="preview-label">PUSAT INFORMASI AKADEMIK</span>
-                  <h2>Ruang akademik<br />yang terhubung.</h2>
-                </div>
-                <div className="preview-avatar">S</div>
-              </div>
-              <div className="preview-stats">
-                <div className="preview-stat preview-stat--accent">
-                  <span className="preview-stat__icon">▦</span>
-                  <span className="preview-stat__label">Data akademik</span>
-                  <strong>Terpusat</strong>
-                  <span className="preview-stat__foot">Satu sumber informasi</span>
-                </div>
-                <div className="preview-stat">
-                  <span className="preview-stat__icon">⌘</span>
-                  <span className="preview-stat__label">Layanan</span>
-                  <strong>Terintegrasi</strong>
-                  <span className="preview-stat__foot">Dirancang bertahap</span>
-                </div>
-              </div>
-              <div className="preview-lower">
-                <div className="preview-activity">
-                  <div className="preview-section-title"><b>Ruang lingkup sistem</b><span>01 — 06</span></div>
-                  <div className="preview-progress"><i /><i /><i /><i /><i /><i /></div>
-                  <div className="preview-activity-foot"><span>Pengembangan modular</span><span className="preview-pill">Preview</span></div>
-                </div>
-                <div className="preview-stamp"><span>SS</span><small>ACADEMIC<br />WORKSPACE</small></div>
-              </div>
-            </div>
-            <div className="preview-bottomline"><span /> SINWA STUDIO <span className="preview-bottomline__right">SISTEM INFORMASI AKADEMIK</span></div>
-          </div>
-          <div className="floating-chip floating-chip--top"><span className="floating-chip__symbol">✦</span><span><b>Terstruktur</b><small>Informasi dalam satu ruang</small></span></div>
-          <div className="floating-chip floating-chip--bottom"><span className="floating-chip__check">✓</span><span><b>Modular</b><small>Mudah dikembangkan</small></span></div>
-        </div>
+        <nav className="hero-academic-links" aria-label="Explore academic areas" data-reveal>
+          {academicLinks.map((item) => (
+            <a className="hero-academic-link" href={item.href} key={item.label} aria-label={item.label} title={item.label}>
+              <span className="hero-academic-link__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+                  {item.icon}
+                </svg>
+              </span>
+            </a>
+          ))}
+        </nav>
+
+        <a className="hero-scroll-cue" href="#pengumuman" aria-label="Scroll to explore SINWA STUDIO" data-reveal>
+          <span className="hero-scroll-cue__line" />
+          <span>SCROLL TO EXPLORE</span>
+          <span className="hero-scroll-cue__arrow" aria-hidden="true">↓</span>
+        </a>
       </div>
-      <div className="container hero-bottom"><span>01 / PLATFORM AKADEMIK</span><span className="hero-bottom__line" /><a href="#tentang">GULIR UNTUK MENJELAJAHI ↓</a></div>
     </section>
   )
 }
