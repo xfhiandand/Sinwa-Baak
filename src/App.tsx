@@ -145,8 +145,8 @@ export default function App() {
   return (
     <div className={`site-app${signInOpen ? ' site-app--signing-in' : ''}${dashboardActive ? ' site-app--dashboard-active' : ''}`}>
       <BackgroundVideo
-        source={dashboardActive ? '/videos/sinwa-dashboard.mp4' : '/videos/sinwa-background.mp4'}
-        fallbackSource="/videos/sinwa-background.mp4"
+        source={dashboardActive ? '/videos/sinwa-dashboard.mp4?v=20261230-02' : '/videos/sinwa-background.mp4?v=20261230-02'}
+        fallbackSource="/videos/sinwa-background.mp4?v=20261230-02"
       />
       <SiteHeader onSignIn={() => setSignInOpen(true)} />
       <main className="site-main" aria-hidden={signInOpen || dashboardActive}>

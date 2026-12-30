@@ -121,6 +121,8 @@ export default function DashboardExperience({ profile, initialPhase = 'welcome',
   const [notice, setNotice] = useState('')
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const [activeModuleIndex, setActiveModuleIndex] = useState(0)
   const noticeTimer = useRef<number | null>(null)
   const displayName = profile.fullName?.trim() || profile.email
   const firstName = displayName.split(/\s+/)[0]
@@ -146,6 +148,44 @@ export default function DashboardExperience({ profile, initialPhase = 'welcome',
   useEffect(() => () => {
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
   }, [])
+
+  const scrollCarousel = (direction: -1 | 1) => {
+    const viewport = carouselRef.current
+    const firstCard = viewport?.querySelector<HTMLElement>('.dashboard-card')
+    if (!viewport || !firstCard) return
+    const track = viewport.querySelector<HTMLElement>('.dashboard-carousel__track')
+    const gap = track ? Number.parseFloat(window.getComputedStyle(track).columnGap || '14') || 14 : 14
+    viewport.scrollBy({ left: direction * (firstCard.getBoundingClientRect().width + gap), behavior: 'smooth' })
+  }
+
+  const handleCarouselScroll = () => {
+    const viewport = carouselRef.current
+    if (!viewport) return
+    const cards = Array.from(viewport.querySelectorAll<HTMLElement>('.dashboard-card'))
+    if (!cards.length) return
+    const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2
+    let nearestIndex = 0
+    let nearestDistance = Number.POSITIVE_INFINITY
+    cards.forEach((card, index) => {
+      const rect = card.getBoundingClientRect()
+      const center = rect.left + rect.width / 2
+      const distance = Math.abs(center - viewportCenter)
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearestIndex = index
+      }
+    })
+    setActiveModuleIndex(nearestIndex)
+  }
+
+  const scrollToModule = (index: number) => {
+    const viewport = carouselRef.current
+    const card = viewport?.querySelectorAll<HTMLElement>('.dashboard-card')[index]
+    if (!viewport || !card) return
+    const viewportLeft = viewport.getBoundingClientRect().left
+    const cardLeft = card.getBoundingClientRect().left
+    viewport.scrollTo({ left: viewport.scrollLeft + cardLeft - viewportLeft, behavior: 'smooth' })
+  }
 
   const handleModuleClick = (title: string) => {
     setNotice(`${title} will be available in the next development stage.`)
@@ -215,32 +255,67 @@ export default function DashboardExperience({ profile, initialPhase = 'welcome',
           <p className="dashboard-intro__description">One thoughtful space for every part of your academic journey.</p>
         </div>
 
-        <div className="dashboard-grid" aria-label="Academic modules">
-          {modules.map((item, index) => (
-            <button
-              className={`dashboard-card dashboard-card--${item.key}${index === 0 ? ' dashboard-card--feature' : ''}`}
-              key={item.key}
-              type="button"
-              onClick={() => handleModuleClick(item.title)}
-              style={{ animationDelay: `${index * 65}ms` }}
-              aria-label={`${item.title}. ${item.description}`}
-              disabled={phase !== 'dashboard'}
-            >
-              <span className="dashboard-card__shine" aria-hidden="true" />
-              <span className="dashboard-card__number">{item.number}</span>
-              <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
-              <span className="dashboard-card__copy">
-                <strong className="dashboard-card__title">{item.title}</strong>
-                <span className="dashboard-card__subtitle">{item.subtitle}</span>
-                <span className="dashboard-card__description">{item.description}</span>
-              </span>
-              <span className="dashboard-card__bottom">
-                <span>EXPLORE MODULE</span>
-                <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <section className="dashboard-carousel" aria-label="Academic modules">
+          <div className="dashboard-carousel__heading">
+            <div className="dashboard-carousel__heading-copy">
+              <p className="dashboard-carousel__eyebrow">EXPLORE YOUR SERVICES</p>
+              <h3>One campus. <em>Every possibility.</em></h3>
+            </div>
+            <div className="dashboard-carousel__controls" aria-label="Carousel controls">
+              <button type="button" onClick={() => scrollCarousel(-1)} aria-label="Previous modules" disabled={phase !== 'dashboard'}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <button type="button" onClick={() => scrollCarousel(1)} aria-label="Next modules" disabled={phase !== 'dashboard'}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div className="dashboard-carousel__viewport" ref={carouselRef} onScroll={handleCarouselScroll}>
+            <div className="dashboard-carousel__track">
+              {modules.map((item, index) => (
+                <button
+                  className={`dashboard-card dashboard-card--${item.key}`}
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleModuleClick(item.title)}
+                  style={{ animationDelay: `${index * 65}ms` }}
+                  aria-label={`${item.title}. ${item.description}`}
+                  disabled={phase !== 'dashboard'}
+                >
+                  <span className="dashboard-card__shine" aria-hidden="true" />
+                  <span className="dashboard-card__number">{item.number}</span>
+                  <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
+                  <span className="dashboard-card__copy">
+                    <strong className="dashboard-card__title">{item.title}</strong>
+                    <span className="dashboard-card__subtitle">{item.subtitle}</span>
+                    <span className="dashboard-card__description">{item.description}</span>
+                  </span>
+                  <span className="dashboard-card__bottom">
+                    <span>EXPLORE MODULE</span>
+                    <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="dashboard-carousel__footer">
+            <div className="dashboard-carousel__pagination" aria-label="Choose a module">
+              {modules.map((item, index) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={index === activeModuleIndex ? 'is-active' : ''}
+                  onClick={() => scrollToModule(index)}
+                  aria-label={`Go to ${item.title}`}
+                  aria-current={index === activeModuleIndex ? 'step' : undefined}
+                  disabled={phase !== 'dashboard'}
+                />
+              ))}
+            </div>
+            <span className="dashboard-carousel__count"><strong>{String(activeModuleIndex + 1).padStart(2, '0')}</strong> / {String(modules.length).padStart(2, '0')}</span>
+            <span className="dashboard-carousel__hint">SWIPE OR USE ARROWS TO EXPLORE</span>
+          </div>
+        </section>
 
         <footer className="dashboard-footer">
           <span>ONE SPACE. EVERY ACADEMIC MOMENT.</span>
