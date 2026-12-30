@@ -1,8 +1,10 @@
 import {
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
   deleteUser,
+  setPersistence,
   signInWithEmailAndPassword,
-  signOut,
+  signOut
 } from 'firebase/auth'
 import {
   doc,
@@ -27,6 +29,8 @@ export type UserProfile = {
 export type SignInResult =
   | { kind: 'active'; profile: UserProfile }
   | { kind: 'pending'; profile: UserProfile }
+
+const allowedRoles: ActiveRole[] = ['mahasiswa', 'dosen', 'akademik', 'admin']
 
 function getFirebaseServices() {
   if (!isFirebaseConfigured || !auth || !db) {
@@ -64,7 +68,7 @@ export function getAuthErrorMessage(error: unknown, context: 'sign-in' | 'sign-u
   if (code === 'auth/account-exists-with-different-credential') return 'This email is already registered using another sign-in method.'
 
   if (error instanceof Error && error.message.startsWith('Firebase is not configured')) {
-    return 'Firebase is not connected yet. Please check the local environment configuration.'
+    return 'Firebase is not connected yet. Please check the environment configuration.'
   }
 
   return context === 'sign-up'
@@ -73,13 +77,97 @@ export function getAuthErrorMessage(error: unknown, context: 'sign-in' | 'sign-u
 }
 
 async function safelySignOut() {
-  if (auth) {
-    try {
-      await signOut(auth)
-    } catch {
-      // The original authentication/profile result is more useful than a secondary sign-out error.
-    }
+  if (!auth) return
+  try {
+    await signOut(auth)
+  } catch {
+    // Keep the original authentication/profile error as the primary result.
   }
+}
+
+function validateProfile(uid: string, email: string, rawProfile: unknown): UserProfile | null {
+  if (!rawProfile || typeof rawProfile !== 'object') return null
+
+  const profile = rawProfile as UserProfile
+  const normalizedEmail = email.trim().toLowerCase()
+
+  if (profile.uid !== uid) return null
+  if (profile.email?.trim().toLowerCase() !== normalizedEmail) return null
+  if (profile.status !== 'active') return null
+  if (!allowedRoles.includes(profile.role as ActiveRole)) return null
+  if (typeof profile.fullName !== 'string' || !profile.fullName.trim()) return null
+
+  return profile
+}
+
+async function readProfile(uid: string, email: string): Promise<UserProfile> {
+  const services = getFirebaseServices()
+  const profileSnapshot = await getDoc(doc(services.db, 'users', uid))
+
+  if (!profileSnapshot.exists()) {
+    throw new Error('PROFILE_NOT_FOUND')
+  }
+
+  const profile = validateProfile(uid, email, profileSnapshot.data())
+  if (!profile) {
+    const data = profileSnapshot.data() as Partial<UserProfile>
+    if (data.status === 'pending') throw new Error('PROFILE_PENDING')
+    if (data.status === 'disabled') throw new Error('ACCOUNT_DISABLED')
+    if (data.status !== 'active') throw new Error('PROFILE_STATUS_INVALID')
+    if (!allowedRoles.includes(data.role as ActiveRole)) throw new Error('PROFILE_ROLE_INVALID')
+    throw new Error('PROFILE_MISMATCH')
+  }
+
+  return profile
+}
+
+function toProfileError(error: unknown): Error {
+  if (!(error instanceof Error)) return new Error(getAuthErrorMessage(error, 'profile'))
+
+  switch (error.message) {
+    case 'PROFILE_NOT_FOUND':
+      return new Error('Your account profile was not found. Please contact the administrator.')
+    case 'PROFILE_PENDING':
+      return new Error('Your account is waiting for administrator approval. You can sign in after your access has been activated.')
+    case 'PROFILE_MISMATCH':
+      return new Error('Your account profile does not match your sign-in identity. Please contact the administrator.')
+    case 'PROFILE_ROLE_INVALID':
+      return new Error('Your account role is not configured correctly. Please contact the administrator.')
+    case 'ACCOUNT_DISABLED':
+      return new Error('This account has been disabled. Please contact the administrator.')
+    case 'PROFILE_STATUS_INVALID':
+      return new Error('Your account status is not configured correctly. Please contact the administrator.')
+    default:
+      return new Error(getAuthErrorMessage(error, 'profile'))
+  }
+}
+
+/**
+ * Restores the existing browser-persisted Firebase session after a reload.
+ * Only a matching, active Firestore profile is allowed into the dashboard.
+ */
+export async function restoreCurrentSession(): Promise<UserProfile | null> {
+  if (!isFirebaseConfigured || !auth || !db) return null
+
+  try {
+    await auth.authStateReady()
+    const currentUser = auth.currentUser
+    if (!currentUser) return null
+
+    return await readProfile(currentUser.uid, currentUser.email ?? '')
+  } catch (error) {
+    await safelySignOut()
+    // A stale, pending, disabled, or unverifiable profile must not enter the dashboard.
+    // The user can sign in again after the account/profile is corrected.
+    if (error instanceof Error && error.message.startsWith('PROFILE_')) return null
+    if (error instanceof Error && error.message === 'ACCOUNT_DISABLED') return null
+    return null
+  }
+}
+
+export async function signOutCurrentUser(): Promise<void> {
+  if (!auth) return
+  await signOut(auth)
 }
 
 export async function signInWithProfile(emailInput: string, password: string): Promise<SignInResult> {
@@ -87,65 +175,31 @@ export async function signInWithProfile(emailInput: string, password: string): P
   const email = emailInput.trim().toLowerCase()
 
   try {
+    // Explicitly keep the session on this browser across reloads and browser restarts.
+    await setPersistence(services.auth, browserLocalPersistence)
     const credential = await signInWithEmailAndPassword(services.auth, email, password)
-    const profileReference = doc(services.db, 'users', credential.user.uid)
 
-    const profileSnapshot = await getDoc(profileReference).catch(async (error: unknown) => {
+    try {
+      const profile = await readProfile(credential.user.uid, credential.user.email ?? email)
+      return { kind: 'active', profile }
+    } catch (profileError) {
       await safelySignOut()
-      throw error
-    })
-
-    if (!profileSnapshot.exists()) {
-      await safelySignOut()
-      throw new Error('PROFILE_NOT_FOUND')
+      if (profileError instanceof Error && profileError.message === 'PROFILE_PENDING') {
+        return {
+          kind: 'pending',
+          profile: {
+            uid: credential.user.uid,
+            fullName: '',
+            email,
+            role: 'pending',
+            status: 'pending',
+          },
+        }
+      }
+      throw profileError
     }
-
-    const profile = profileSnapshot.data() as UserProfile
-    const emailMatches = profile.email?.trim().toLowerCase() === email
-    const uidMatches = profile.uid === credential.user.uid
-
-    if (!emailMatches || !uidMatches) {
-      await safelySignOut()
-      throw new Error('PROFILE_MISMATCH')
-    }
-
-    if (profile.status === 'pending') {
-      await safelySignOut()
-      return { kind: 'pending', profile }
-    }
-    if (profile.status === 'disabled') {
-      await safelySignOut()
-      throw new Error('ACCOUNT_DISABLED')
-    }
-    if (profile.status !== 'active') {
-      await safelySignOut()
-      throw new Error('PROFILE_STATUS_INVALID')
-    }
-
-    const allowedRoles: ActiveRole[] = ['mahasiswa', 'dosen', 'akademik', 'admin']
-    if (!allowedRoles.includes(profile.role as ActiveRole)) {
-      await safelySignOut()
-      throw new Error('PROFILE_ROLE_INVALID')
-    }
-
-    return { kind: 'active', profile }
   } catch (error) {
-    if (error instanceof Error && error.message === 'PROFILE_NOT_FOUND') {
-      throw new Error('Your account profile was not found. Please contact the administrator.')
-    }
-    if (error instanceof Error && error.message === 'PROFILE_MISMATCH') {
-      throw new Error('Your account profile does not match your sign-in identity. Please contact the administrator.')
-    }
-    if (error instanceof Error && error.message === 'PROFILE_ROLE_INVALID') {
-      throw new Error('Your account role is not configured correctly. Please contact the administrator.')
-    }
-    if (error instanceof Error && error.message === 'ACCOUNT_DISABLED') {
-      throw new Error('This account has been disabled. Please contact the administrator.')
-    }
-    if (error instanceof Error && error.message === 'PROFILE_STATUS_INVALID') {
-      throw new Error('Your account status is not configured correctly. Please contact the administrator.')
-    }
-    throw new Error(getAuthErrorMessage(error, 'sign-in'))
+    throw toProfileError(error)
   }
 }
 

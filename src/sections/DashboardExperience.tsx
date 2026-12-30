@@ -4,6 +4,8 @@ import './DashboardExperience.css'
 
 type DashboardExperienceProps = {
   profile: UserProfile
+  initialPhase?: 'welcome' | 'dashboard'
+  onSignOut: () => Promise<void>
 }
 
 type IconName = 'krs' | 'students' | 'classes' | 'exams' | 'kpat' | 'news' | 'calendar' | 'archive' | 'grades' | 'reports'
@@ -15,59 +17,48 @@ type DashboardModule = {
   subtitle: string
   description: string
   icon: IconName
-  size: 'feature' | 'quarter' | 'third'
 }
 
 const modules: DashboardModule[] = [
   {
     number: '01', key: 'krs', title: 'KRS', subtitle: 'Kartu Rencana Studi',
-    description: 'Plan your semester, shape your study path, and keep every academic choice in one place.',
-    icon: 'krs', size: 'feature',
+    description: 'Plan your semester, shape your study path, and keep every academic choice in one place.', icon: 'krs',
   },
   {
     number: '02', key: 'students', title: 'Mahasiswa Aktif', subtitle: 'Student Directory',
-    description: 'A clear overview of active student records and academic profiles.',
-    icon: 'students', size: 'quarter',
+    description: 'A clear overview of active student records and academic profiles.', icon: 'students',
   },
   {
     number: '03', key: 'classes', title: 'Jadwal Perkuliahan', subtitle: 'Class Schedules',
-    description: 'Stay in sync with weekly classes, rooms, and teaching sessions.',
-    icon: 'classes', size: 'quarter',
+    description: 'Stay in sync with weekly classes, rooms, and teaching sessions.', icon: 'classes',
   },
   {
     number: '04', key: 'exams', title: 'Jadwal Ujian', subtitle: 'Exam Schedules',
-    description: 'Everything about exam dates, sessions, and room assignments.',
-    icon: 'exams', size: 'third',
+    description: 'Everything about exam dates, sessions, and room assignments.', icon: 'exams',
   },
   {
     number: '05', key: 'kpat', title: 'KPAT', subtitle: 'Kuliah Pendek Alih Tahun',
-    description: 'A dedicated space for short academic programs and inter-year courses.',
-    icon: 'kpat', size: 'third',
+    description: 'A dedicated space for short academic programs and inter-year courses.', icon: 'kpat',
   },
   {
     number: '06', key: 'news', title: 'Pengumuman', subtitle: 'Campus Announcements',
-    description: 'Important updates and official information from your campus.',
-    icon: 'news', size: 'third',
+    description: 'Important updates and official information from your campus.', icon: 'news',
   },
   {
     number: '07', key: 'calendar', title: 'Kalender Akademik', subtitle: 'Academic Calendar',
-    description: 'Keep track of semesters, important dates, and academic milestones.',
-    icon: 'calendar', size: 'quarter',
+    description: 'Keep track of semesters, important dates, and academic milestones.', icon: 'calendar',
   },
   {
     number: '08', key: 'archive', title: 'Arsip', subtitle: 'Academic Archive',
-    description: 'A more organized home for academic documents and records.',
-    icon: 'archive', size: 'quarter',
+    description: 'A more organized home for academic documents and records.', icon: 'archive',
   },
   {
     number: '09', key: 'grades', title: 'Nilai', subtitle: 'Academic Results',
-    description: 'Follow academic results and learning progress throughout the journey.',
-    icon: 'grades', size: 'quarter',
+    description: 'Follow academic results and learning progress throughout the journey.', icon: 'grades',
   },
   {
     number: '10', key: 'reports', title: 'Perekapan', subtitle: 'Academic Reports',
-    description: 'Bring academic information together in clear, useful summaries.',
-    icon: 'reports', size: 'quarter',
+    description: 'Bring academic information together in clear, useful summaries.', icon: 'reports',
   },
 ]
 
@@ -125,23 +116,24 @@ function getRoleLabel(role: UserProfile['role']) {
   return labels[role]
 }
 
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('') || 'S'
-}
-
-export default function DashboardExperience({ profile }: DashboardExperienceProps) {
-  const [phase, setPhase] = useState<'welcome' | 'welcome-exit' | 'dashboard'>('welcome')
+export default function DashboardExperience({ profile, initialPhase = 'welcome', onSignOut }: DashboardExperienceProps) {
+  const [phase, setPhase] = useState<'welcome' | 'welcome-exit' | 'dashboard' | 'signing-out'>(initialPhase)
   const [notice, setNotice] = useState('')
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const [activeModuleIndex, setActiveModuleIndex] = useState(0)
   const noticeTimer = useRef<number | null>(null)
   const displayName = profile.fullName?.trim() || profile.email
   const firstName = displayName.split(/\s+/)[0]
+  const identityLabel = `${displayName} · ${getRoleLabel(profile.role)} · ACTIVE`
 
   useEffect(() => {
+    if (initialPhase === 'dashboard') {
+      setPhase('dashboard')
+      return
+    }
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const leaveWelcome = window.setTimeout(() => setPhase('welcome-exit'), reducedMotion ? 1700 : 3900)
     const showDashboard = window.setTimeout(() => setPhase('dashboard'), reducedMotion ? 1800 : 4750)
@@ -151,7 +143,49 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
       window.clearTimeout(showDashboard)
       if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
     }
+  }, [initialPhase])
+
+  useEffect(() => () => {
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
   }, [])
+
+  const scrollCarousel = (direction: -1 | 1) => {
+    const viewport = carouselRef.current
+    const firstCard = viewport?.querySelector<HTMLElement>('.dashboard-card')
+    if (!viewport || !firstCard) return
+    const track = viewport.querySelector<HTMLElement>('.dashboard-carousel__track')
+    const gap = track ? Number.parseFloat(window.getComputedStyle(track).columnGap || '14') || 14 : 14
+    viewport.scrollBy({ left: direction * (firstCard.getBoundingClientRect().width + gap), behavior: 'smooth' })
+  }
+
+  const handleCarouselScroll = () => {
+    const viewport = carouselRef.current
+    if (!viewport) return
+    const cards = Array.from(viewport.querySelectorAll<HTMLElement>('.dashboard-card'))
+    if (!cards.length) return
+    const viewportCenter = viewport.getBoundingClientRect().left + viewport.clientWidth / 2
+    let nearestIndex = 0
+    let nearestDistance = Number.POSITIVE_INFINITY
+    cards.forEach((card, index) => {
+      const rect = card.getBoundingClientRect()
+      const center = rect.left + rect.width / 2
+      const distance = Math.abs(center - viewportCenter)
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearestIndex = index
+      }
+    })
+    setActiveModuleIndex(nearestIndex)
+  }
+
+  const scrollToModule = (index: number) => {
+    const viewport = carouselRef.current
+    const card = viewport?.querySelectorAll<HTMLElement>('.dashboard-card')[index]
+    if (!viewport || !card) return
+    const viewportLeft = viewport.getBoundingClientRect().left
+    const cardLeft = card.getBoundingClientRect().left
+    viewport.scrollTo({ left: viewport.scrollLeft + cardLeft - viewportLeft, behavior: 'smooth' })
+  }
 
   const handleModuleClick = (title: string) => {
     setNotice(`${title} will be available in the next development stage.`)
@@ -159,9 +193,27 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
     noticeTimer.current = window.setTimeout(() => setNotice(''), 3000)
   }
 
+  const handleConfirmSignOut = async () => {
+    if (isSigningOut) return
+    setIsSigningOut(true)
+    setConfirmSignOut(false)
+    setPhase('signing-out')
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    await new Promise((resolve) => window.setTimeout(resolve, reducedMotion ? 50 : 650))
+
+    try {
+      await onSignOut()
+    } catch {
+      setPhase('dashboard')
+      setIsSigningOut(false)
+      setNotice('We could not sign you out. Please try again.')
+    }
+  }
+
   return (
     <section className={`dashboard-experience dashboard-experience--${phase}`} aria-label="SINWA STUDIO dashboard">
-      {phase !== 'dashboard' && (
+      {phase === 'welcome' || phase === 'welcome-exit' ? (
         <div className={`dashboard-welcome${phase === 'welcome-exit' ? ' dashboard-welcome--leaving' : ''}`} aria-live="polite">
           <div className="dashboard-welcome__content">
             <p className="dashboard-welcome__eyebrow">YOUR ACADEMIC EXPERIENCE</p>
@@ -175,77 +227,121 @@ export default function DashboardExperience({ profile }: DashboardExperienceProp
           <span className="dashboard-welcome__orbit dashboard-welcome__orbit--one" aria-hidden="true" />
           <span className="dashboard-welcome__orbit dashboard-welcome__orbit--two" aria-hidden="true" />
         </div>
-      )}
+      ) : null}
 
       <div className="dashboard-shell" aria-hidden={phase !== 'dashboard'}>
         <header className="dashboard-topbar">
           <div className="dashboard-wordmark">
             <span className="dashboard-wordmark__name">SINWA STUDIO</span>
-            <span className="dashboard-wordmark__divider" />
-            <span className="dashboard-wordmark__context">ACADEMIC WORKSPACE</span>
-          </div>
-          <div className="dashboard-user">
-            <span className="dashboard-user__avatar">{getInitials(displayName)}</span>
-            <span className="dashboard-user__identity">
-              <strong>{displayName}</strong>
-              <small>{getRoleLabel(profile.role)}</small>
+            <span className="dashboard-wordmark__context">
+              <span className="dashboard-wordmark__status" aria-hidden="true" />
+              {identityLabel}
             </span>
-            <span className="dashboard-user__status" title="Active account" aria-label="Active account" />
           </div>
+          <button
+            className="dashboard-signout"
+            type="button"
+            onClick={() => setConfirmSignOut(true)}
+            disabled={isSigningOut || phase !== 'dashboard'}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M21 4v16" /></svg>
+            <span>Sign Out</span>
+          </button>
         </header>
 
         <div className="dashboard-intro">
-          <div className="dashboard-intro__copy">
-            <p className="dashboard-intro__eyebrow"><span /> YOUR CAMPUS, CONNECTED</p>
-            <h2>Your academic space.<br /><em>Everything starts here.</em></h2>
-            <p className="dashboard-intro__description">One thoughtful space for every part of your academic journey.</p>
-          </div>
-          <div className="dashboard-intro__badge">
-            <span className="dashboard-intro__badge-dot" />
-            <span>YOUR WORKSPACE</span>
-          </div>
+          <p className="dashboard-intro__eyebrow"><span /> ACADEMIC SERVICES</p>
+          <h2>Your academic space.<br /><em>Everything starts here.</em></h2>
+          <p className="dashboard-intro__description">One thoughtful space for every part of your academic journey.</p>
         </div>
 
-        <div className="dashboard-grid" aria-label="Academic modules">
-          {modules.map((item, index) => (
-            <button
-              className={`dashboard-card dashboard-card--${item.key} dashboard-card--${item.size}`}
-              key={item.key}
-              type="button"
-              onClick={() => handleModuleClick(item.title)}
-              style={{ animationDelay: `${index * 75}ms` }}
-              aria-label={`${item.title}. ${item.description}`}
-            >
-              <span className="dashboard-card__shine" aria-hidden="true" />
-              <span className="dashboard-card__top">
-                <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
-                <span className="dashboard-card__number">{item.number}</span>
-              </span>
-              <span className="dashboard-card__copy">
-                <span className="dashboard-card__subtitle">{item.subtitle}</span>
-                <strong className="dashboard-card__title">{item.title}</strong>
-                <span className="dashboard-card__description">{item.description}</span>
-              </span>
-              {item.key === 'krs' && (
-                <span className="dashboard-card__preview" aria-hidden="true">
-                  <span className="dashboard-card__preview-label">SEMESTER PLANNER</span>
-                  <span className="dashboard-card__preview-lines"><i /><i /><i /><i /></span>
-                  <span className="dashboard-card__preview-caption">YOUR STUDY PATH, IN FOCUS</span>
-                </span>
-              )}
-              <span className="dashboard-card__bottom">
-                <span>EXPLORE MODULE</span>
-                <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <section className="dashboard-carousel" aria-label="Academic modules">
+          <div className="dashboard-carousel__heading">
+            <div className="dashboard-carousel__heading-copy">
+              <p className="dashboard-carousel__eyebrow">EXPLORE YOUR SERVICES</p>
+              <h3>One campus. <em>Every possibility.</em></h3>
+            </div>
+            <div className="dashboard-carousel__controls" aria-label="Carousel controls">
+              <button type="button" onClick={() => scrollCarousel(-1)} aria-label="Previous modules" disabled={phase !== 'dashboard'}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <button type="button" onClick={() => scrollCarousel(1)} aria-label="Next modules" disabled={phase !== 'dashboard'}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div className="dashboard-carousel__viewport" ref={carouselRef} onScroll={handleCarouselScroll}>
+            <div className="dashboard-carousel__track">
+              {modules.map((item, index) => (
+                <button
+                  className={`dashboard-card dashboard-card--${item.key}`}
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleModuleClick(item.title)}
+                  style={{ animationDelay: `${index * 65}ms` }}
+                  aria-label={`${item.title}. ${item.description}`}
+                  disabled={phase !== 'dashboard'}
+                >
+                  <span className="dashboard-card__shine" aria-hidden="true" />
+                  <span className="dashboard-card__number">{item.number}</span>
+                  <span className="dashboard-card__icon"><DashboardIcon name={item.icon} /></span>
+                  <span className="dashboard-card__copy">
+                    <strong className="dashboard-card__title">{item.title}</strong>
+                    <span className="dashboard-card__subtitle">{item.subtitle}</span>
+                    <span className="dashboard-card__description">{item.description}</span>
+                  </span>
+                  <span className="dashboard-card__bottom">
+                    <span>EXPLORE MODULE</span>
+                    <span className="dashboard-card__arrow" aria-hidden="true">↗</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="dashboard-carousel__footer">
+            <div className="dashboard-carousel__pagination" aria-label="Choose a module">
+              {modules.map((item, index) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={index === activeModuleIndex ? 'is-active' : ''}
+                  onClick={() => scrollToModule(index)}
+                  aria-label={`Go to ${item.title}`}
+                  aria-current={index === activeModuleIndex ? 'step' : undefined}
+                  disabled={phase !== 'dashboard'}
+                />
+              ))}
+            </div>
+            <span className="dashboard-carousel__count"><strong>{String(activeModuleIndex + 1).padStart(2, '0')}</strong> / {String(modules.length).padStart(2, '0')}</span>
+            <span className="dashboard-carousel__hint">SWIPE OR USE ARROWS TO EXPLORE</span>
+          </div>
+        </section>
 
         <footer className="dashboard-footer">
           <span>ONE SPACE. EVERY ACADEMIC MOMENT.</span>
           <span>© SINWA STUDIO</span>
         </footer>
       </div>
+
+      {confirmSignOut && (
+        <div className="dashboard-signout-overlay" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isSigningOut) setConfirmSignOut(false)
+        }}>
+          <section className="dashboard-signout-dialog" role="dialog" aria-modal="true" aria-labelledby="dashboard-signout-title">
+            <span className="dashboard-signout-dialog__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M21 4v16" /></svg>
+            </span>
+            <h2 id="dashboard-signout-title">Leaving so soon?</h2>
+            <p>Your session will end and you will return to the SINWA STUDIO home page.</p>
+            <div className="dashboard-signout-dialog__actions">
+              <button type="button" onClick={() => setConfirmSignOut(false)} disabled={isSigningOut}>Stay here</button>
+              <button type="button" onClick={handleConfirmSignOut} disabled={isSigningOut}>
+                {isSigningOut ? 'Signing out…' : 'Sign Out'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {notice && <div className="dashboard-toast" role="status" aria-live="polite">{notice}</div>}
     </section>

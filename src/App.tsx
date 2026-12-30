@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { UserProfile } from './lib/authService'
+import { restoreCurrentSession, signOutCurrentUser } from './lib/authService'
 import BackgroundVideo from './components/BackgroundVideo'
 import SiteHeader from './sections/SiteHeader'
 import HeroSection from './sections/HeroSection'
@@ -10,12 +11,49 @@ import DashboardExperience from './sections/DashboardExperience'
 export default function App() {
   const [signInOpen, setSignInOpen] = useState(false)
   const [dashboardProfile, setDashboardProfile] = useState<UserProfile | null>(null)
+  const [sessionReady, setSessionReady] = useState(false)
+  const [sessionRestored, setSessionRestored] = useState(false)
   const dashboardActive = dashboardProfile !== null
+
+  // Wait for Firebase to finish restoring browser persistence before showing the landing page.
+  // This prevents a signed-in user from briefly seeing Sign In after refreshing.
+  useEffect(() => {
+    let mounted = true
+
+    restoreCurrentSession()
+      .then((profile) => {
+        if (!mounted) return
+        if (profile) {
+          setDashboardProfile(profile)
+          setSessionRestored(true)
+        }
+        setSessionReady(true)
+      })
+      .catch(() => {
+        if (!mounted) return
+        setDashboardProfile(null)
+        setSessionRestored(false)
+        setSessionReady(true)
+      })
+
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   const handleAuthenticated = useCallback((profile: UserProfile) => {
     window.scrollTo(0, 0)
+    setSessionRestored(false)
     setDashboardProfile(profile)
     setSignInOpen(false)
+  }, [])
+
+  const handleSignOut = useCallback(async () => {
+    await signOutCurrentUser()
+    setDashboardProfile(null)
+    setSessionRestored(false)
+    setSignInOpen(false)
+    window.scrollTo(0, 0)
   }, [])
 
   useEffect(() => {
@@ -92,11 +130,23 @@ export default function App() {
     }
   }, [signInOpen])
 
+  if (!sessionReady) {
+    return (
+      <div className="site-app site-app--session-checking">
+        <BackgroundVideo />
+        <div className="session-restore-screen" role="status" aria-live="polite">
+          <span className="session-restore-screen__mark" aria-hidden="true" />
+          <span>Restoring your academic space...</span>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={`site-app${signInOpen ? ' site-app--signing-in' : ''}${dashboardActive ? ' site-app--dashboard-active' : ''}`}>
       <BackgroundVideo
-        source={dashboardActive ? '/videos/sinwa-dashboard.mp4' : '/videos/sinwa-background.mp4'}
-        fallbackSource="/videos/sinwa-background.mp4"
+        source={dashboardActive ? '/videos/sinwa-dashboard.mp4?v=20261230-02' : '/videos/sinwa-background.mp4?v=20261230-02'}
+        fallbackSource="/videos/sinwa-background.mp4?v=20261230-02"
       />
       <SiteHeader onSignIn={() => setSignInOpen(true)} />
       <main className="site-main" aria-hidden={signInOpen || dashboardActive}>
@@ -113,7 +163,13 @@ export default function App() {
           onAuthenticated={handleAuthenticated}
         />
       )}
-      {dashboardProfile && <DashboardExperience profile={dashboardProfile} />}
+      {dashboardProfile && (
+        <DashboardExperience
+          profile={dashboardProfile}
+          initialPhase={sessionRestored ? 'dashboard' : 'welcome'}
+          onSignOut={handleSignOut}
+        />
+      )}
     </div>
   )
 }
