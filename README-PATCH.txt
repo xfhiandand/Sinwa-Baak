@@ -1,28 +1,25 @@
-SINWA STUDIO — SIGN IN EXPERIENCE (VISUAL PREVIEW)
+SINWA STUDIO — Responsive Navbar Color Fix
 
-Patch ini menambahkan pengalaman layar Sign In visual. Ini BELUM mengaktifkan Firebase Authentication, API login, penyimpanan kredensial, atau pemeriksaan username/kode.
+Tujuan:
+- Menyamakan warna navbar desktop dan mobile.
+- Menghilangkan background putih/border/shadow yang sebelumnya masih tertinggal pada .site-nav di breakpoint mobile.
+- Menjadikan .site-header__shell sebagai satu-satunya kapsul dark-glass.
+- Memastikan warna teks menu tetap putih dengan kontras yang konsisten.
+- Mempertahankan warna tombol Sign In dan styling saat header scroll.
 
 File yang diperbarui:
-- src/App.tsx
-- src/sections/SiteHeader.tsx
-- src/sections/SignInExperience.tsx (file baru)
-- src/styles.css (stylesheet lengkap Design Update 05 + tambahan Sign In Experience)
-
-Interaksi:
-- Klik Sign In untuk membuka layar Sign In.
-- Seluruh header dan landing page memudar/blur dan disembunyikan.
-- Video background tetap tampil; opacity dinaikkan ke 100% dan brightness/saturation ditingkatkan secara halus.
-- Judul, informasi, dua input berdampingan, tombol Continue, dekorasi ambient, dan elemen footer muncul dengan animasi bertahap.
-- Username dapat diisi; Access Code dapat ditampilkan/disembunyikan.
-- Continue hanya menampilkan pemberitahuan bahwa autentikasi akan dihubungkan pada tahap berikutnya. Tidak ada data yang dikirim atau disimpan.
-- Back to home atau tombol Escape menutup layar Sign In.
-- Pada layar mobile, input ditumpuk agar tetap nyaman.
-- prefers-reduced-motion dihormati.
+- src/styles.css (stylesheet LENGKAP dari baseline Sign In Visual Update 02 ditambah override responsif di bagian paling bawah).
 
 Cara memasang:
-1. Upload ZIP ke root folder Codespaces (sejajar dengan package.json).
-2. Ekstrak: unzip -o SINWA_STUDIO_SignIn_Visual_Update_01.zip -d .
-3. Build: npm run build
-4. Buka Preview port 5173 dan uji Sign In, Back to home, Escape, input, toggle SHOW/HIDE, serta ukuran mobile.
+1. Upload ZIP ke root folder Codespaces, sejajar dengan package.json.
+2. Jalankan:
+   unzip -o SINWA_STUDIO_Navbar_Mobile_Fix.zip -d .
+3. Jalankan:
+   npm run build
+4. Buka preview port 5173 dan lakukan hard refresh.
 
-Jangan commit/push sebelum build dan preview diperiksa.
+Catatan:
+- Tidak mengubah komponen React/TSX.
+- Tidak mengubah video, animasi scroll, Sign In, Firebase, dependencies, atau konfigurasi Vercel.
+- Patch menyertakan stylesheet lengkap, bukan file CSS parsial. Pastikan patch ini dipasang pada baseline SINWA_STUDIO_SignIn_Visual_Update_02.
+- Jangan commit/push sebelum preview desktop dan mobile diperiksa.
